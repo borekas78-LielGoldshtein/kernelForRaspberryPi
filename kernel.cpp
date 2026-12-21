@@ -1,3 +1,5 @@
+#include "heap.h"
+
 //Shorten unsigned int name for easier use
 using u32 = unsigned int;
 
@@ -22,23 +24,36 @@ void putChar(char c)
 
     //Write the char to the data register to transmit it
     *data = static_cast<u32>(c);
+
 }
+
+//Function to get a char
+char getChar()
+{
+    auto* data = reinterpret_cast<volatile u32*>(UART_BASE);
+    auto* flags = reinterpret_cast<volatile u32*>(UART_BASE + 0x18);
+
+    //Check bit 4 of the flag register - if the bit is 1 then the buffer is full
+    while (*flags & (1u << 4))
+    {
+
+    }
+
+    //Read the received character from the lowest 8 bits.
+    return static_cast<char>(*data & 0xFFu);
+}
+
+
+
+
 
 //Use C linkage so boot.s can call this function by the name kernel_main.
 extern "C" void kernel_main()
 {
+    //Initializes the heap
+    initHeap();
 
     //A pointer to the first char of this messege
     const char* message = "Running...\r\n";
 
-    //Continue until char is null
-    while (*message)
-    {
-        putChar(*message++);
-    }
-
-    while(true)
-    {
-        asm volatile("wfe");
-    }
 }
