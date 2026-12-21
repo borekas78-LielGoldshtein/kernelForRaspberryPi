@@ -1,30 +1,43 @@
+//Shorten unsigned int name for easier use
 using u32 = unsigned int;
 
+//QEMU starting adress of it's emulated UART
 constexpr unsigned long UART_BASE = 0x09000000;
 
-void put_char(char c)
+//Function to send a char
+void putChar(char c)
 {
+    //Point to UART's data register
+    //Writing to this address sends data through the UART
     auto* data = reinterpret_cast<volatile u32*>(UART_BASE);
+
+    //Pointer to the URAT's flag register which is 0x18 bytes after it's base
     auto* flags = reinterpret_cast<volatile u32*>(UART_BASE + 0x18);
 
+    //Check bit 5 of the flag register - if the bit is 1 then the buffer is full
     while (*flags & (1u << 5))
     {
 
     }
 
+    //Write the char to the data register to transmit it
     *data = static_cast<u32>(c);
 }
 
+//Use C linkage so boot.s can call this function by the name kernel_main.
 extern "C" void kernel_main()
 {
-    const char* message = "Hello from my kernel!\r\n";
 
+    //A pointer to the first char of this messege
+    const char* message = "Running...\r\n";
+
+    //Continue until char is null
     while (*message)
     {
-        put_char(*message++);
+        putChar(*message++);
     }
 
-    for (;;)
+    while(true)
     {
         asm volatile("wfe");
     }
