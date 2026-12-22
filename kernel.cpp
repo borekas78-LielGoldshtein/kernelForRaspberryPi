@@ -107,13 +107,60 @@ bool input(string& inputText)
     }
 }
 
+void showHelp()
+{
+    print("\nAvailable commands:\nhelp \nversion\nexit \n\n");
+}
+
+void showVersion()
+{
+    print("\nVersion 0.0.1\n\n");
+}
+
+bool running = true;
+
+void exit()
+{
+    print("\nBye bye :3\n");
+    running = false;
+}
+
+//Each command name maps to a function that takes no arguments
+struct Command
+{
+    const char* name;
+    void (*handler)();
+};
+
+const Command commands[] =
+{
+    {"help", showHelp},
+    {"version", showVersion},
+    {"exit", exit}
+};
+
+bool runCommand(const string& text)
+{
+    //Find the first matching name and run its handler
+    for (const Command& command : commands)
+    {
+        if (text == command.name)
+        {
+            command.handler();
+            return true;
+        }
+    }
+
+    return false;
+}
+
 
 //Use C linkage so boot.s can call this function by the name kernel_main
 extern "C" void kernel_main()
 {
     initHeap();
 
-    string startingMessege = "Running...\ntype 'Help' for commands...\n";
+    string startingMessege = "Running...\ntype 'help' for commands...\n";
     string failMessege = "Fail :3\n";
     print(startingMessege);
     string userInput;
@@ -124,17 +171,13 @@ extern "C" void kernel_main()
         print("Fail :3\n");
     }
 
-    while (true)
+    while (running)
     {
         //Read a new string and print it or report an input failure
         print("> ");
         if (input(userInput))
         {
-            if(userInput == "Help")
-            {
-                print("\nNo commands for now! but feel free to type all you want (as long as your sentence is less then 255 characters :3)\n\n");
-            }
-            else
+            if (!runCommand(userInput))
             {
                 print("\nInvalid input -> command: \"");
                 print(userInput);
