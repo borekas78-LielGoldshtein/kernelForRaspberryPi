@@ -1,4 +1,5 @@
 #include "heap.h"
+#include "ksd.h"
 
 //Shorten unsigned int name for easier use
 using u32 = unsigned int;
@@ -33,27 +34,116 @@ char getChar()
     auto* data = reinterpret_cast<volatile u32*>(UART_BASE);
     auto* flags = reinterpret_cast<volatile u32*>(UART_BASE + 0x18);
 
-    //Check bit 4 of the flag register - if the bit is 1 then the buffer is full
+    //Wait while bit 4 says the receive buffer is empty
     while (*flags & (1u << 4))
     {
 
     }
 
-    //Read the received character from the lowest 8 bits.
+    //Read the received character from the lowest 8 bits
     return static_cast<char>(*data & 0xFFu);
 }
 
+bool print(const char* text)
+{
+    //An uninitialized string has no text to print
+    if (text == nullptr)
+    {
+        return false;
+    }
+
+    char previous = '\0';
+
+    while (*text != '\0')
+    {
+        if (*text == '\n' && previous != '\r')
+        {
+            putChar('\r');
+        }
+
+        putChar(*text);
+        previous = *text;
+        text++;
+    }
+
+    return true;
+}
+
+bool print(const string& message)
+{
+    //Reuse the character pointer version without allocating
+    return print(message.str());
+}
+
+bool input(string& inputText)
+{
+    if (inputText.str() == nullptr)
+    {
+        return false;
+    }
+
+    //Reuse the existing buffer for the next line
+    inputText.clear();
+
+    while (true)
+    {
+        char c = getChar();
+        putChar(c);
+
+        //Enter ends the input without adding the carriage return
+        if (c == '\r')
+        {
+            return true;
+        }
+
+        if (!inputText.append(c))
+        {
+            //Discard the rest of the line before reporting the failure
+            while (getChar() != '\r')
+            {
+            }
+            return false;
+        }
+    }
+}
 
 
-
-
-//Use C linkage so boot.s can call this function by the name kernel_main.
+//Use C linkage so boot.s can call this function by the name kernel_main
 extern "C" void kernel_main()
 {
-    //Initializes the heap
     initHeap();
 
-    //A pointer to the first char of this messege
-    const char* message = "Running...\r\n";
+    string startingMessege = "Running...\ntype 'Help' for commands...\n";
+    string failMessege = "Fail :3\n";
+    print(startingMessege);
+    string userInput;
 
+    //Allocate the input buffer once so repeated lines do not exhaust the heap
+    if (!userInput.init(256))
+    {
+        print("Fail :3\n");
+    }
+
+    while (true)
+    {
+        //Read a new string and print it or report an input failure
+        print("> ");
+        if (input(userInput))
+        {
+            if(userInput == "Help")
+            {
+                print("\nNo commands for now! but feel free to type all you want (as long as your sentence is less then 255 characters :3)\n\n");
+            }
+            else
+            {
+                print("\nInvalid input -> command: \"");
+                print(userInput);
+                print("\" does not exist.\nPlease type a valid command.\n\n");
+            }
+        }
+        else
+        {
+            print(failMessege);
+        }
+    }
 }

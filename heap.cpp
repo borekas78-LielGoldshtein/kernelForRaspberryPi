@@ -20,7 +20,7 @@ void* heapAllocate(Size size)
 {
     Size padding = 0;
 
-    //Give a zero byte request at least one byte.
+    //Give a zero byte request at least one byte
     if(size == 0)
     {
         size = 1;
