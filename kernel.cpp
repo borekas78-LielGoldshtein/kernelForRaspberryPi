@@ -44,6 +44,17 @@ char getChar()
     return static_cast<char>(*data & 0xFFu);
 }
 
+bool textEquals(const char* a, const char* b)
+{
+    while (*a != '\0' && *a == *b)
+    {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
 bool print(const char* text)
 {
     //An uninitialized string has no text to print
@@ -107,29 +118,45 @@ bool input(string& inputText)
     }
 }
 
-void showHelp()
+void showHelp(const char* arguments)
 {
-    print("\nAvailable commands:\nhelp \nversion\nexit \n\n");
+    if(textEquals(arguments, ""))
+    {
+        print("\nAvailable commands:\nhelp \nversion\nexit \n\n");
+    }
+    if(textEquals(arguments, "help"))
+    {
+        print("\nType a command name following 'help' to get it's description\n\n");
+    }
+    if(textEquals(arguments, "version"))
+    {
+        print("\nPrints the system version\n\n");
+    }
+    if(textEquals(arguments, "exit"))
+    {
+        print("\nExit the os\n\n");
+    }
+
 }
 
-void showVersion()
+void showVersion(const char* arguments)
 {
-    print("\nVersion 0.0.1\n\n");
+    print("\nVersion 0.0.2\n\n");
 }
 
 bool running = true;
 
-void exit()
+void exit(const char* arguments)
 {
     print("\nBye bye :3\n");
     running = false;
 }
 
-//Each command name maps to a function that takes no arguments
+//Each command name maps to a function that receives the remaining text
 struct Command
 {
     const char* name;
-    void (*handler)();
+    void (*handler)(const char* arguments);
 };
 
 const Command commands[] =
@@ -141,16 +168,48 @@ const Command commands[] =
 
 bool runCommand(const string& text)
 {
+    const char* characters = text.str();
+    if (characters == nullptr)
+    {
+        return false;
+    }
+
+    //Find the command boundary and skip spaces before the arguments
+    const char* arguments = characters;
+    while (*arguments != '\0' && *arguments != ' ')
+    {
+        arguments++;
+    }
+    const char* commandEnd = arguments;
+    while (*arguments == ' ')
+    {
+        arguments++;
+    }
+
     //Find the first matching name and run its handler
     for (const Command& command : commands)
     {
-        if (text == command.name)
+        const char* inputName = characters;
+        const char* commandName = command.name;
+        while (inputName != commandEnd && *commandName != '\0' && *inputName == *commandName)
         {
-            command.handler();
+            inputName++;
+            commandName++;
+        }
+
+        if (inputName == commandEnd && *commandName == '\0')
+        {
+            command.handler(arguments);
             return true;
         }
     }
 
+    print("\nInvalid input -> command: \"");
+    for (const char* c = characters; c != commandEnd; c++)
+    {
+        putChar(*c);
+    }
+    print("\" does not exist.\nPlease type a valid command.\n\n");
     return false;
 }
 
@@ -179,9 +238,7 @@ extern "C" void kernel_main()
         {
             if (!runCommand(userInput))
             {
-                print("\nInvalid input -> command: \"");
-                print(userInput);
-                print("\" does not exist.\nPlease type a valid command.\n\n");
+
             }
         }
         else
