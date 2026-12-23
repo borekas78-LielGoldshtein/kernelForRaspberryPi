@@ -1,5 +1,6 @@
 #include "heap.h"
 #include "ksd.h"
+#include "filesystem.h"
 
 //Shorten unsigned int name for easier use
 using u32 = unsigned int;
@@ -25,7 +26,6 @@ void putChar(char c)
 
     //Write the char to the data register to transmit it
     *data = static_cast<u32>(c);
-
 }
 
 //Function to get a char
@@ -76,7 +76,6 @@ bool print(const char* text)
         previous = *text;
         text++;
     }
-
     return true;
 }
 
@@ -122,7 +121,7 @@ void showHelp(const char* arguments)
 {
     if(textEquals(arguments, ""))
     {
-        print("\nAvailable commands:\nhelp \nversion\nexit \n\n");
+        print("\nAvailable commands:\nhelp <command>\nversion\nexit\ncreate <name>\nwrite <name> [contents]\nread <name>\nls\ndelete <name>\n\n");
     }
     if(textEquals(arguments, "help"))
     {
@@ -136,12 +135,17 @@ void showHelp(const char* arguments)
     {
         print("\nExit the os\n\n");
     }
-
+    if(textEquals(arguments, "create") || textEquals(arguments, "write") ||
+       textEquals(arguments, "read") || textEquals(arguments, "ls") ||
+       textEquals(arguments, "delete"))
+    {
+        print("\ncreate <name>, write <name> [contents], read <name>, ls, delete <name>\n\n");
+    }
 }
 
 void showVersion(const char* arguments)
 {
-    print("\nVersion 0.0.2\n\n");
+    print("\nBatonOs - Etude0.4\n\n");
 }
 
 bool running = true;
@@ -150,6 +154,139 @@ void exit(const char* arguments)
 {
     print("\nBye bye :3\n");
     running = false;
+}
+
+//Copy one file name and return the text after its first separating space
+bool parseFileName(const char* arguments, char* name, const char*& rest)
+{
+    int length = 0;
+    while(arguments[length] != '\0' && arguments[length] != ' ')
+    {
+        if(length == 31)
+        {
+            return false;
+        }
+        name[length] = arguments[length];
+        length++;
+    }
+    if(length == 0)
+    {
+        return false;
+    }
+    name[length] = '\0';
+    rest = arguments + length;
+    if(*rest == ' ')
+    {
+        rest++;
+    }
+    return true;
+}
+
+//Commands with one name permit trailing spaces but not another argument
+bool onlySpaces(const char* text)
+{
+    while(*text == ' ')
+    {
+        text++;
+    }
+    return *text == '\0';
+}
+
+void createCommand(const char* arguments)
+{
+    char name[32];
+    const char* rest;
+    if(!parseFileName(arguments, name, rest) || !onlySpaces(rest))
+    {
+        print("\nUsage: create <name>\n\n");
+    }
+    else if(!createFile(name))
+    {
+        print("\nCreate failed: duplicate name or filesystem full\n\n");
+    }
+    else
+    {
+        print("\nFile created\n\n");
+    }
+}
+
+void writeCommand(const char* arguments)
+{
+    char name[32];
+    const char* contents;
+    if(!parseFileName(arguments, name, contents))
+    {
+        print("\nUsage: write <name> [contents]\n\n");
+    }
+    else if(!writeFile(name, contents))
+    {
+        print("\nWrite failed: file not found or contents too long\n\n");
+    }
+    else
+    {
+        print("\nFile written\n\n");
+    }
+}
+
+void readCommand(const char* arguments)
+{
+    char name[32];
+    const char* rest;
+    if(!parseFileName(arguments, name, rest) || !onlySpaces(rest))
+    {
+        print("\nUsage: read <name>\n\n");
+        return;
+    }
+
+    const char* contents = readFile(name);
+    if(contents == nullptr)
+    {
+        print("\nRead failed: file not found\n\n");
+        return;
+    }
+    print("\n");
+    print(contents);
+    print("\n\n");
+}
+
+void printFileName(const char* name)
+{
+    print(name);
+    print("\n");
+}
+
+void listCommand(const char* arguments)
+{
+    if(!onlySpaces(arguments))
+    {
+        print("\nUsage: ls\n\n");
+        return;
+    }
+
+    print("\n");
+    if(listFiles(printFileName) == 0)
+    {
+        print("No files\n");
+    }
+    print("\n");
+}
+
+void deleteCommand(const char* arguments)
+{
+    char name[32];
+    const char* rest;
+    if(!parseFileName(arguments, name, rest) || !onlySpaces(rest))
+    {
+        print("\nUsage: delete <name>\n\n");
+    }
+    else if(!deleteFile(name))
+    {
+        print("\nDelete failed: file not found\n\n");
+    }
+    else
+    {
+        print("\nFile deleted\n\n");
+    }
 }
 
 //Each command name maps to a function that receives the remaining text
@@ -163,7 +300,12 @@ const Command commands[] =
 {
     {"help", showHelp},
     {"version", showVersion},
-    {"exit", exit}
+    {"exit", exit},
+    {"create", createCommand},
+    {"write", writeCommand},
+    {"read", readCommand},
+    {"ls", listCommand},
+    {"delete", deleteCommand}
 };
 
 bool runCommand(const string& text)
@@ -218,6 +360,7 @@ bool runCommand(const string& text)
 extern "C" void kernel_main()
 {
     initHeap();
+    initFilesystem();
 
     string startingMessege = "Running...\ntype 'help' for commands...\n";
     string failMessege = "Fail :3\n";
